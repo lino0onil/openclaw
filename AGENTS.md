@@ -10,15 +10,19 @@
 ## Project Structure & Module Organization
 
 - Source code: `src/` (CLI wiring in `src/cli`, commands in `src/commands`, web provider in `src/provider-web.ts`, infra in `src/infra`, media pipeline in `src/media`).
+  - Additional key modules: `src/acp/` (Agent Communication Protocol server/client), `src/agents/` (AI agent orchestration), `src/sessions/` (session management), `src/tui/` (terminal UI / `pnpm tui`), `src/canvas-host/` (A2UI canvas host), `src/gateway/`, `src/providers/`, `src/routing/`, `src/hooks/`, `src/memory/`, `src/pairing/`, `src/plugins/`, `src/security/`.
 - Tests: colocated `*.test.ts`.
 - Docs: `docs/` (images, queue, Pi config). Built output lives in `dist/`.
+- Web UI: `ui/` (Vite-based browser UI; `pnpm ui:dev` / `pnpm ui:build`).
+- Mobile / desktop apps: `apps/android/` (Kotlin/Gradle), `apps/ios/` (Swift/Xcode), `apps/macos/` (Swift/Xcode menubar app), `apps/shared/` (cross-platform shared).
+- Internal bot packages: `packages/clawdbot/`, `packages/moltbot/`.
 - Plugins/extensions: live under `extensions/*` (workspace packages). Keep plugin-only deps in the extension `package.json`; do not add them to the root `package.json` unless core uses them.
 - Plugins: install runs `npm install --omit=dev` in plugin dir; runtime deps must live in `dependencies`. Avoid `workspace:*` in `dependencies` (npm install breaks); put `openclaw` in `devDependencies` or `peerDependencies` instead (runtime resolves `openclaw/plugin-sdk` via jiti alias).
 - Installers served from `https://openclaw.ai/*`: live in the sibling repo `../openclaw.ai` (`public/install.sh`, `public/install-cli.sh`, `public/install.ps1`).
 - Messaging channels: always consider **all** built-in + extension channels when refactoring shared logic (routing, allowlists, pairing, command gating, onboarding, docs).
   - Core channel docs: `docs/channels/`
-  - Core channel code: `src/telegram`, `src/discord`, `src/slack`, `src/signal`, `src/imessage`, `src/web` (WhatsApp web), `src/channels`, `src/routing`
-  - Extensions (channel plugins): `extensions/*` (e.g. `extensions/msteams`, `extensions/matrix`, `extensions/zalo`, `extensions/zalouser`, `extensions/voice-call`)
+  - Core channel code: `src/telegram`, `src/discord`, `src/slack`, `src/signal`, `src/imessage`, `src/line` (LINE), `src/web` (WhatsApp web), `src/whatsapp`, `src/channels`, `src/routing`
+  - Extensions (channel plugins): `extensions/*` (e.g. `extensions/msteams`, `extensions/matrix`, `extensions/zalo`, `extensions/zalouser`, `extensions/voice-call`, `extensions/feishu`, `extensions/irc`, `extensions/mattermost`, `extensions/nextcloud-talk`, `extensions/nostr`, `extensions/tlon`, `extensions/synology-chat`, `extensions/googlechat`, `extensions/bluebubbles`)
 - When adding channels/extensions/apps/docs, update `.github/labeler.yml` and create matching GitHub labels (use existing channel/extension label colors).
 
 ## Docs Linking (Mintlify)
@@ -69,6 +73,12 @@
 - Format check: `pnpm format` (oxfmt --check)
 - Format fix: `pnpm format:fix` (oxfmt --write)
 - Tests: `pnpm test` (vitest); coverage: `pnpm test:coverage`
+- Specialized test suites: `pnpm test:fast` (unit only, fastest), `pnpm test:channels` (channel tests), `pnpm test:gateway` (gateway suite, uses `--pool=forks`), `pnpm test:e2e` (e2e suite), `pnpm test:extensions` (extension tests).
+- Deadcode detection: `pnpm deadcode:report` (knip + ts-prune + ts-unused); CI: `pnpm deadcode:ci`.
+- Protocol generation: `pnpm protocol:gen` (TypeScript) and `pnpm protocol:gen:swift` (Swift).
+- File-size lint: `pnpm check:loc` (enforces 500-line max per file).
+- Docs checks: `pnpm check:docs` (format + lint + link audit); spellcheck: `pnpm docs:spellcheck`.
+- TUI (terminal chat UI): `pnpm tui` or `pnpm tui:dev`.
 
 ## Coding Style & Naming Conventions
 
@@ -80,7 +90,7 @@
 - In tests, prefer per-instance stubs over prototype mutation (`SomeClass.prototype.method = ...`) unless a test explicitly documents why prototype-level patching is required.
 - Add brief code comments for tricky or non-obvious logic.
 - Keep files concise; extract helpers instead of “V2” copies. Use existing patterns for CLI options and dependency injection via `createDefaultDeps`.
-- Aim to keep files under ~700 LOC; guideline only (not a hard guardrail). Split/refactor when it improves clarity or testability.
+- Aim to keep files under ~500 LOC; `pnpm check:loc` enforces this in CI. Split/refactor when it improves clarity or testability.
 - Naming: use **OpenClaw** for product/app/docs headings; use `openclaw` for CLI command, package/binary, paths, and config keys.
 
 ## Release Channels (Naming)
@@ -197,7 +207,6 @@
 - Lobster seam: use the shared CLI palette in `src/terminal/palette.ts` (no hardcoded colors); apply palette to onboarding/config prompts and other TTY UI output as needed.
 - **Multi-agent safety:** focus reports on your edits; avoid guard-rail disclaimers unless truly blocked; when multiple agents touch the same file, continue if safe; end with a brief “other files present” note only if relevant.
 - Bug investigations: read source code of relevant npm dependencies and all related local code before concluding; aim for high-confidence root cause.
-- Code style: add brief comments for tricky logic; keep files under ~500 LOC when feasible (split/refactor as needed).
 - Tool schema guardrails (google-antigravity): avoid `Type.Union` in tool input schemas; no `anyOf`/`oneOf`/`allOf`. Use `stringEnum`/`optionalStringEnum` (Type.Unsafe enum) for string lists, and `Type.Optional(...)` instead of `... | null`. Keep top-level tool schema as `type: "object"` with `properties`.
 - Tool schema guardrails: avoid raw `format` property names in tool schemas; some validators treat `format` as a reserved keyword and reject the schema.
 - When asked to open a “session” file, open the Pi session logs under `~/.openclaw/agents/<agentId>/sessions/*.jsonl` (use the `agent=<id>` value in the Runtime line of the system prompt; newest unless a specific ID is given), not the default `sessions.json`. If logs are needed from another machine, SSH via Tailscale and read the same path there.
